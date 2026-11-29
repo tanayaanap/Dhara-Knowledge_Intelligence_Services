@@ -34,6 +34,7 @@ from model import load_model, CLASS_NAMES
 from dotenv import load_dotenv
 from chatbot import match_intent, DEFAULT_RESPONSE
 from disease_info import get_disease_info
+from fertilizer_details import get_fertilizer_details, offline_details
 import schemes_news
 from experts_api import bp as experts_bp
 from fast_helpers import (timed, start_climate_fetch, ocr_image, call_with_timeout,
@@ -1548,6 +1549,50 @@ def recommend_fertilizer():
     except Exception as e:
         print("Fertilizer prediction error:", e)
         return jsonify({"success": False, "error": str(e)}), 400
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# FERTILIZER DETAILS (Gemini explains the recommended fertilizer, in the user's language)
+# ═══════════════════════════════════════════════════════════════════════════════
+
+_FERT_DETAILS_CACHE = {}   # (fertilizer, language) -> details; only successful Gemini answers
+
+
+@app.route("/api/fertilizer-details", methods=["POST"])
+def fertilizer_details_api():
+    """
+    Body: {"fertilizer": "Urea", "language": "hi"}
+    Only fertilizers the model can actually recommend are accepted, and the application
+    rate comes from the server's own guide -- nothing typed by the client reaches the prompt.
+    Gemini failure / quota -> built-in English details (source: "offline"), so the page never breaks.
+    """
+    body = request.get_json(silent=True) or {}
+    name = str(body.get("fertilizer", "")).strip()
+    lang_code = str(body.get("language", "en")).lower().replace("_", "-").split("-")[0]
+    if lang_code not in LANGUAGE_NAMES:
+        lang_code = "en"
+
+    if name not in set(le_fert.classes_.tolist()):
+        return jsonify({"success": False, "error": "Unknown fertilizer."}), 400
+
+    cached = _FERT_DETAILS_CACHE.get((name, lang_code))
+    if cached:
+        return jsonify({"success": True, "language": lang_code, "source": "gemini", "details": cached})
+
+    quantity = FERTILIZER_QUANTITY_GUIDE.get(name, "as per soil test")
+    try:
+        with timed("gemini fertilizer details"):
+            details = safe_gemini(get_fertilizer_details, GEMINI_CHAT_TIMEOUT,
+                                  name, quantity, LANGUAGE_NAMES[lang_code], _gemini_json)
+        _FERT_DETAILS_CACHE[(name, lang_code)] = details
+        return jsonify({"success": True, "language": lang_code, "source": "gemini", "details": details})
+    except Exception as e:
+        print(f"[FERT-DETAILS] Gemini failed: {type(e).__name__}: {e}", flush=True)
+        offline = offline_details(name)
+        if offline:
+            return jsonify({"success": True, "language": "en", "source": "offline", "details": offline})
+        return jsonify({"success": False, "language": lang_code,
+                        "error": "Details are unavailable right now. Please try again shortly."}), 200
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
