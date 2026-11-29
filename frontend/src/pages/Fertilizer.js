@@ -1,3 +1,4 @@
+import FertilizerDetails from '../components/FertilizerDetails';
 import React, { useState } from 'react'
 import axios from 'axios';
 
@@ -318,6 +319,7 @@ function Fertilizer() {
                     <p className="text-2xl font-bold text-gray-800">{result.quantity}</p>
                     </div>
                 </div>
+                <FertilizerDetails fertilizer={result.recommended_fertilizer} quantity={result.quantity} />
                 </div>
             )}
             </div>

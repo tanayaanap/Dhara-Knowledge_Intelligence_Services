@@ -36,7 +36,9 @@ except ImportError:
     OCR_AVAILABLE = False
 
 # ── Gemini client ────────────────────────────────────────────────────────────
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "AIzaSyAgAQMm36VUjgdQqixbzYUSnxjs1GMhjc8")
+from dotenv import load_dotenv
+load_dotenv()
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 gemini_client = genai.Client(api_key=GEMINI_API_KEY)
 
 # ── App setup ────────────────────────────────────────────────────────────────
@@ -279,7 +281,7 @@ OCR text:
 
     try:
         resp = gemini_client.models.generate_content(
-            model="gemini-2.5-flash", contents=prompt
+            model="gemini-3.5-flash", contents=prompt
         )
         cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", resp.text.strip(), flags=re.MULTILINE)
         data = json.loads(cleaned)
@@ -870,7 +872,7 @@ def chat():
             f"User: {msg}"
         )
         resp = gemini_client.models.generate_content(
-            model="gemini-2.5-flash", contents=prompt
+            model="gemini-3.5-flash", contents=prompt
         )
         return jsonify({"reply": resp.text})
     except Exception as e:
@@ -941,6 +943,9 @@ def recommend_fertilizer():
     except Exception as e:
         print("Fertilizer prediction error:", e)
         return jsonify({"success": False, "error": str(e)}), 400
+
+from fertilizer_details import register as register_fert_details
+register_fert_details(app, gemini_client)
 
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
