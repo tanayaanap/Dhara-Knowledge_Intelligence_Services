@@ -1,7 +1,8 @@
 import React, { useState } from 'react'
 import axios from 'axios';
+import FertilizerDetails from '../components/FertilizerDetails';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || '';
 
 function Fertilizer() {
     const [formData, setFormData] = useState({
@@ -48,7 +49,7 @@ function Fertilizer() {
             rainfall: parseFloat(formData.rainfall),
             ph: parseFloat(formData.ph),
             carbon: parseFloat(formData.carbon)
-        });
+        }, { withCredentials: true });
 
         if (response.data.success) {
             setResult(response.data);
@@ -297,6 +298,7 @@ function Fertilizer() {
 
             {/* Result */}
             {result && (
+                <>
                 <div className="bg-gradient-to-br from-purple-50 to-pink-50 dark:from-slate-800 dark:to-slate-700 rounded-2xl shadow-xl p-8 animate-fade-in" data-testid="fertilizer-result">
                 <div className="text-center mb-8">
                     <div className="inline-block p-6 bg-white rounded-full shadow-lg mb-4">
@@ -319,6 +321,10 @@ function Fertilizer() {
                     </div>
                 </div>
                 </div>
+
+                {/* AI-generated details about the recommended fertilizer */}
+                <FertilizerDetails fertilizer={result.recommended_fertilizer} />
+                </>
             )}
             </div>
         </div>
