@@ -43,10 +43,9 @@ export default function DiseaseScreen() {
         predict.mutate({ uri: image.uri, name: image.fileName || 'leaf.jpg', mimeType: image.mimeType });
     };
 
-    <Stack.Screen options={{ headerShown: true, title: t('crop.title') }} />
-
     return (
         <Screen>
+        <Stack.Screen options={{ headerShown: true, title: t('crop.title') }} />
         <SafeAreaView style={styles.safe}>
             <ScrollView contentContainerStyle={styles.list}>
             <SectionLabel>{t('disease.label')}</SectionLabel>

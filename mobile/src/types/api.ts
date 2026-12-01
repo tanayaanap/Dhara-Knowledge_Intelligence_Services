@@ -106,3 +106,142 @@ export type DiseaseInfoResult = {
   info?: DiseaseInfo;
   error?: string;
 };
+
+export type FertilizerDetails = {
+  overview: string;
+  composition: string;
+  nutrients_supplied: string;
+  how_to_apply: string[];
+  best_time: string;
+  benefits: string[];
+  precautions: string[];
+  suitable_crops: string[];
+  alternatives: string[];
+  storage: string;
+};
+
+export type FertilizerDetailsResult = {
+  success: boolean;
+  language: string;
+  source?: 'gemini' | 'offline';
+  details?: FertilizerDetails;
+  error?: string;
+};
+
+export type SchemesNewsItem = {
+  title: string;
+  tag: string;
+  link: string;
+  source: string;
+  date: string;
+};
+
+export type SchemesNewsResult = {
+  success: boolean;
+  topic: string;
+  language: string;
+  translated: boolean;
+  items: SchemesNewsItem[];
+  overview: string;
+  error?: string;
+};
+
+export type WeatherForecast = {
+  day: string;
+  icon: string;
+  condition: string;
+  high: number;
+  low: number;
+};
+
+export type WeatherResult = {
+  success: boolean;
+  reason?: string;
+  place?: string;
+  icon?: string;
+  condition?: string;
+  temperature?: number;
+  feels_like?: number;
+  humidity?: number;
+  wind_kmh?: number;
+  rain_chance?: number;
+  high?: number;
+  low?: number;
+  forecast?: WeatherForecast[];
+  stale?: boolean;
+  fetched_at?: string;
+};
+
+export type Expert = {
+  id: number;
+  name: string;
+  qualification: string;
+  expertise: string[];
+  bio: string;
+  experience_years: number;
+  location: string;
+  languages: string[];
+  rate_per_minute: number;
+  available: boolean;
+  is_demo?: boolean;
+};
+
+export type ConsultationPayment = {
+  paid: boolean;
+  receipt_no: string | null;
+  method: string | null;
+  amount: number;
+  paid_at: string | null;
+};
+
+export type Consultation = {
+  id: number;
+  role: 'farmer' | 'expert';
+  topic: string;
+  message: string;
+  status: 'requested' | 'accepted' | 'active' | 'completed' | 'declined' | 'cancelled';
+  rate_per_minute: number;
+  created_at: string;
+  started_at: string | null;
+  ended_at: string | null;
+  ended_by: string | null;
+  minutes_billed: number | null;
+  amount: number | null;
+  elapsed_seconds: number | null;
+  expert_name: string;
+  expert_qualification: string;
+  farmer_name: string;
+  idle_limit_minutes: number;
+  payment: ConsultationPayment | null;
+};
+
+export type ConsultationMessage = {
+  id: number;
+  sender: 'farmer' | 'expert';
+  text: string;
+  created_at: string;
+};
+
+export type ConsultationPollResult = {
+  success: boolean;
+  consultation: Consultation;
+  messages: ConsultationMessage[];
+};
+
+export type ConsultationReceipt = {
+  receipt_no: string;
+  reference: string;
+  method: string;
+  amount: number;
+  status: string;
+  paid_at: string;
+  topic: string;
+  minutes_billed: number;
+  rate_per_minute: number;
+  started_at: string;
+  ended_at: string;
+  expert_name: string;
+  expert_qualification: string;
+  farmer_name: string;
+  role: 'farmer' | 'expert';
+};

@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Link } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Body, Button, Field, Screen, Title, SectionLabel, Section, Avatar, Divider } from '@/components/ui';
 import { useAuth } from '@/context/auth-context';
 import { getProfile, updateProfile } from '@/services/api';
@@ -13,9 +13,17 @@ type ProfileForm = { name: string; location: string; land_size: string };
 
 export default function ProfileScreen() {
   const { user, signOut, refreshUser } = useAuth();
+  const queryClient = useQueryClient();
   const profile = useQuery({ queryKey: ['profile'], queryFn: getProfile, enabled: !!user });
   const { control, reset, handleSubmit } = useForm<ProfileForm>({ defaultValues: { name: '', location: '', land_size: '' } });
-  const save = useMutation({ mutationFn: updateProfile, onSuccess: async () => { await refreshUser(); await profile.refetch(); } });
+  const save = useMutation({
+    mutationFn: updateProfile,
+    onSuccess: async () => {
+      await refreshUser();
+      await profile.refetch();
+      await queryClient.invalidateQueries({ queryKey: ['weather'] });
+    },
+  });
 
   useEffect(() => {
     if (profile.data) reset({ name: profile.data.name || '', location: profile.data.location || '', land_size: profile.data.land_size || '' });

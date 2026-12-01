@@ -10,6 +10,8 @@ import { useLocale } from '@/i18n';
 import { palette } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { useAppTheme } from '@/theme/use-app-theme';
+import { SchemesNews } from '@/components/schemes-news';
+import { WeatherPopup } from '@/components/weather-popup';
 
 export default function Home() {
   const { colors } = useAppTheme();
@@ -28,6 +30,7 @@ export default function Home() {
     { title: t('home.cropTitle'), subtitle: t('home.cropBody'), href: '/crop' as const, icon: 'leaf-outline' as const, bg: colors.primarySoft, fg: colors.primary },
     { title: t('home.scanTitle'), subtitle: t('home.scanBody'), href: '/crop' as const, icon: 'document-text-outline' as const, bg: '#E9EEFD', fg: palette.blue },
     { title: t('home.aiTitle'), subtitle: t('home.aiBody'), href: '/ai' as const, icon: 'sparkles-outline' as const, bg: '#F1E9FD', fg: palette.violet },
+    { title: 'Expert consultation', subtitle: 'Chat with an agricultural expert', href: '/experts' as const, icon: 'chatbubbles-outline' as const, bg: '#EAF7EF', fg: colors.primary },
   ];
 
   return (
@@ -43,6 +46,9 @@ export default function Home() {
 
           <Title>{user ? t('home.greeting', { name: user.name || 'farmer' }) : t('home.title')}</Title>
           <Body muted>{user ? t('home.subtitleUser') : t('home.subtitleGuest')}</Body>
+
+          <WeatherPopup />
+          <SchemesNews />
 
           <Card tight>
             <View style={styles.statStrip}>

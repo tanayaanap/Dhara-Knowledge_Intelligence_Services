@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Controller, useForm } from 'react-hook-form';
@@ -8,6 +7,7 @@ import { getMlOptions, recommendFertilizer } from '@/services/api';
 import { useLocale } from '@/i18n';
 import { spacing } from '@/theme/spacing';
 import { Stack } from 'expo-router';
+import { FertilizerDetails } from '@/components/fertilizer-details';
 
 type FormValues = {
   soil_type: string; crop_type: string;
@@ -51,10 +51,9 @@ export default function FertilizerScreen() {
     carbon: Number(values.carbon) || 0.5,
   }));
 
-  <Stack.Screen options={{ headerShown: true, title: t('crop.title') }} />
-
   return (
     <Screen>
+      <Stack.Screen options={{ headerShown: true, title: t('crop.title') }} />
       <SafeAreaView style={styles.safe}>
         <ScrollView contentContainerStyle={styles.list}>
           <SectionLabel>{t('fertilizer.label')}</SectionLabel>
@@ -95,12 +94,15 @@ export default function FertilizerScreen() {
           </Card>
 
           {recommend.data?.success ? (
-            <Card accent="#059669">
-              <SectionLabel>{t('fertilizer.resultTitle')}</SectionLabel>
-              <Title small>{recommend.data.recommended_fertilizer}</Title>
-              <Body muted>{t('fertilizer.quantity')}: {recommend.data.quantity}</Body>
-              <Badge label={t('fertilizer.confidence', { pct: recommend.data.confidence })} tone="success" />
-            </Card>
+            <>
+              <Card accent="#059669">
+                <SectionLabel>{t('fertilizer.resultTitle')}</SectionLabel>
+                <Title small>{recommend.data.recommended_fertilizer}</Title>
+                <Body muted>{t('fertilizer.quantity')}: {recommend.data.quantity}</Body>
+                <Badge label={t('fertilizer.confidence', { pct: recommend.data.confidence })} tone="success" />
+              </Card>
+              <FertilizerDetails fertilizer={recommend.data.recommended_fertilizer} />
+            </>
           ) : null}
         </ScrollView>
       </SafeAreaView>

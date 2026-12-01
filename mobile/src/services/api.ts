@@ -1,4 +1,4 @@
-import axios from 'axios';
+import axios, { isAxiosError } from 'axios';
 import { API_BASE_URL } from '@/constants/config';
 import {
   AuthResponse,
@@ -11,7 +11,14 @@ import {
   FertilizerResult, 
   MlOptions, 
   DiseaseResult,
-  DiseaseInfoResult
+  DiseaseInfoResult,
+  FertilizerDetailsResult,
+  SchemesNewsResult,
+  WeatherResult,
+  Expert,
+  Consultation,
+  ConsultationPollResult,
+  ConsultationReceipt,
 } from '@/types/api';
 import { getSessionCookie, setSessionCookie } from './session-store';
 
@@ -21,25 +28,22 @@ export const api = axios.create({
   withCredentials: true,
 });
 
-api.interceptors.request.use(async (config) => {
-  const cookie = await getSessionCookie();
-  if (cookie) {
-    config.headers.Cookie = cookie;
+export function getApiError(error: unknown, fallback: string) {
+  if (isAxiosError<{ error?: string }>(error)) {
+    return error.response?.data?.error || error.message || fallback;
   }
+  return error instanceof Error ? error.message : fallback;
+}
+
+api.interceptors.request.use(async (config) => {
+  const token = await getSessionCookie();   // we now store the token here
+  if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
-api.interceptors.response.use((response) => {
-  const setCookie = response.headers['set-cookie'];
-  const cookie = Array.isArray(setCookie) ? setCookie[0] : setCookie;
-  if (cookie) {
-    void setSessionCookie(cookie.split(';')[0]);
-  }
-  return response;
-});
-
 export async function login(input: { email: string; password: string }) {
-  const { data } = await api.post<AuthResponse>('/api/login', input);
+  const { data } = await api.post<AuthResponse & { token?: string }>('/api/login', input);
+  if (data.token) await setSessionCookie(data.token);
   return data;
 }
 
@@ -70,6 +74,7 @@ export async function updateProfile(input: Pick<User, 'name' | 'location' | 'lan
 
 export async function logout() {
   const { data } = await api.post<{ success: boolean }>('/api/logout');
+  await setSessionCookie('');
   return data;
 }
 
@@ -128,5 +133,102 @@ export async function getDiseaseInfo(rawClass: string, language: string) {
     { raw_class: rawClass, language },
     { timeout: 40000 },
   );
+  return data;
+}
+
+export async function getFertilizerDetails(fertilizer: string, language: string) {
+  const { data } = await api.post<FertilizerDetailsResult>(
+    '/api/fertilizer-details',
+    { fertilizer, language },
+    { timeout: 45000 },
+  );
+  return data;
+}
+
+export async function getSchemesNews(topic: string, language: string) {
+  const { data } = await api.get<SchemesNewsResult>('/api/schemes-news', {
+    params: { topic, language },
+    timeout: 45000,
+  });
+  return data;
+}
+
+export async function getWeather() {
+  const { data } = await api.get<WeatherResult>('/api/weather', { timeout: 20000 });
+  return data;
+}
+
+export async function getExperts() {
+  const { data } = await api.get<{ success: boolean; experts: Expert[] }>('/api/experts');
+  return data.experts;
+}
+
+export async function requestConsultation(input: { expert_id: number; topic: string; message: string }) {
+  const { data } = await api.post<{ success: boolean; consultation: Consultation }>('/api/consultations', input);
+  return data.consultation;
+}
+
+export async function getMyConsultations() {
+  const { data } = await api.get<{ success: boolean; consultations: Consultation[] }>('/api/my-consultations');
+  return data.consultations;
+}
+
+export async function getExpertConsultations() {
+  const { data } = await api.get<{ success: boolean; consultations: Consultation[] }>('/api/expert/consultations');
+  return data.consultations;
+}
+
+export async function getConsultationPoll(id: string, after: number) {
+  const { data } = await api.get<ConsultationPollResult>(`/api/consultations/${id}/poll`, { params: { after } });
+  return data;
+}
+
+export async function consultationAction(id: string, action: 'accept' | 'decline' | 'start' | 'end' | 'cancel') {
+  const { data } = await api.post<{ success: boolean; consultation: Consultation }>(
+    `/api/consultations/${id}/action`,
+    { action },
+  );
+  return data.consultation;
+}
+
+export async function sendConsultationMessage(id: string, text: string) {
+  const { data } = await api.post<{ success: boolean; id: number }>(`/api/consultations/${id}/messages`, { text });
+  return data;
+}
+
+export async function payConsultation(id: string, method: 'upi' | 'card' | 'netbanking') {
+  const { data } = await api.post<{
+    success: boolean;
+    payment: Consultation['payment'];
+    consultation: Consultation;
+  }>(`/api/consultations/${id}/pay`, { method });
+  return data;
+}
+
+export async function getConsultationReceipt(id: string) {
+  const { data } = await api.get<{ success: boolean; receipt: ConsultationReceipt }>(
+    `/api/consultations/${id}/receipt`,
+  );
+  return data.receipt;
+}
+
+export async function loginExpert(input: { email: string; password: string }) {
+  const { data } = await api.post<{ success: boolean; expert: { id: number; name: string; email: string }; error?: string }>(
+    '/api/expert/login',
+    input,
+  );
+  return data;
+}
+
+export async function getExpertSession() {
+  const { data } = await api.get<{
+    authenticated: boolean;
+    expert?: { id: number; name: string; email: string };
+  }>('/api/expert/me');
+  return data;
+}
+
+export async function logoutExpert() {
+  const { data } = await api.post<{ success: boolean }>('/api/expert/logout');
   return data;
 }

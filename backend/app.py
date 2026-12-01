@@ -39,6 +39,8 @@ import schemes_news
 from experts_api import bp as experts_bp
 from fast_helpers import (timed, start_climate_fetch, ocr_image, call_with_timeout,
                             climate_or_default, safe_gemini, gemini_status, reset_gemini_breaker)
+from itsdangerous import URLSafeTimedSerializer
+
 
 load_dotenv()
 os.environ.setdefault("OMP_THREAD_LIMIT", "1")   # Tesseract is often faster single-threaded
@@ -111,12 +113,40 @@ CORS(
 
 app.register_blueprint(experts_bp)
 app.secret_key = os.getenv("SECRET_KEY", "dhara_secret_123")
+
+_ts = URLSafeTimedSerializer(app.secret_key, salt="mobile-auth")
+
+def current_uid():
+    uid = session.get("user_id")
+    if uid:
+        return uid
+    h = request.headers.get("Authorization", "")
+    if h.startswith("Bearer "):
+        try:
+            return _ts.loads(h[7:], max_age=60 * 60 * 24 * 30)["uid"]
+        except Exception:
+            return None
+    return None
+
 app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///dhara.db"
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 db.init_app(app)
 
 with app.app_context():
     db.create_all()
+
+# ── Mobile token auth (lets the React Native app log in without cookies) ──
+@app.before_request
+def load_user_from_token():
+    if "user_id" in session:
+        return
+    h = request.headers.get("Authorization", "")
+    if h.startswith("Bearer "):
+        try:
+            data = _ts.loads(h[7:], max_age=60 * 60 * 24 * 30)  # 30 days
+            session["user_id"] = data["uid"]
+        except Exception:
+            pass
 
 # ── Tesseract path (Windows) ─────────────────────────────────────────────────
 if OCR_AVAILABLE:
@@ -876,9 +906,14 @@ def login():
     user  = User.query.filter_by(email=email).first()
     if not user or not user.check_password(pwd):
         return jsonify({"success": False, "error": "Invalid credentials"}), 401
+    
     session["user_id"] = user.id
     session["email"]   = user.email
-    return jsonify({"success": True, "user": {"id": user.id, "email": user.email, "name": user.name}})
+    return jsonify({
+        "success": True,
+        "token": _ts.dumps({"uid": user.id}),
+        "user": {"id": user.id, "email": user.email, "name": user.name},
+    })
 
 
 @app.route("/api/logout", methods=["POST"])
