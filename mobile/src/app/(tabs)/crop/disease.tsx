@@ -4,11 +4,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Body, Button, Card, Screen, Title, SectionLabel, Badge } from '@/components/ui';
+import { CropBackButton } from '@/components/crop-back-button';
 import { predictDisease, getDiseaseInfo } from '@/services/api';
 import { useLocale } from '@/i18n';
 import { spacing } from '@/theme/spacing';
 import { radius } from '@/theme/borderRadius';
-import { Stack } from 'expo-router';
 
 
 export default function DiseaseScreen() {
@@ -45,9 +45,9 @@ export default function DiseaseScreen() {
 
     return (
         <Screen>
-        <Stack.Screen options={{ headerShown: true, title: t('crop.title') }} />
         <SafeAreaView style={styles.safe}>
             <ScrollView contentContainerStyle={styles.list}>
+            <CropBackButton href="/crop" />
             <SectionLabel>{t('disease.label')}</SectionLabel>
             <Title>{t('disease.title')}</Title>
             <Body muted>{t('disease.subtitle')}</Body>

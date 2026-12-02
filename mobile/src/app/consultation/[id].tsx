@@ -13,6 +13,7 @@ import {
 } from '@/services/api';
 import { ConsultationMessage } from '@/types/api';
 import { spacing } from '@/theme/spacing';
+import { typography } from '@/theme/typography';
 import { useAppTheme } from '@/theme/use-app-theme';
 
 const LIVE_STATES = ['requested', 'accepted', 'active'];
@@ -183,7 +184,7 @@ export default function ConsultationRoomScreen() {
             <SectionLabel>Private chat</SectionLabel>
             <View style={[styles.message, { backgroundColor: colors.elevated }]}>
               <Text style={[styles.sender, { color: colors.muted }]}>Original request</Text>
-              <Text style={{ color: colors.text }}>{consultation.message}</Text>
+              <Text style={{ color: colors.text, fontFamily: typography.bodyFamily }}>{consultation.message}</Text>
             </View>
             {messages.map((message) => {
               const mine = message.sender === consultation.role;
@@ -195,7 +196,7 @@ export default function ConsultationRoomScreen() {
                     { alignSelf: mine ? 'flex-end' : 'flex-start', backgroundColor: mine ? colors.primary : colors.elevated },
                   ]}
                 >
-                  <Text style={{ color: mine ? '#FFFFFF' : colors.text }}>{message.text}</Text>
+                  <Text style={{ color: mine ? '#FFFFFF' : colors.text, fontFamily: typography.bodyFamily, lineHeight: 23 }}>{message.text}</Text>
                 </View>
               );
             })}
@@ -236,7 +237,7 @@ export default function ConsultationRoomScreen() {
                     { borderColor: method === value ? colors.primary : colors.line, backgroundColor: colors.surface },
                   ]}
                 >
-                  <Text style={{ color: colors.text }}>{`${method === value ? '●' : '○'}  ${label}`}</Text>
+                  <Text style={{ color: colors.text, fontFamily: typography.bodyFamily }}>{`${method === value ? '●' : '○'}  ${label}`}</Text>
                 </Pressable>
               ))}
               {pay.isError ? <Body>{getApiError(pay.error, 'Payment could not be recorded.')}</Body> : null}
@@ -256,7 +257,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.sm },
   actions: { gap: spacing.sm },
   message: { maxWidth: '90%', alignSelf: 'flex-start', padding: spacing.md, borderRadius: 16 },
-  sender: { fontSize: 11, fontWeight: '700', marginBottom: 4 },
+  sender: { fontFamily: typography.bodyBold, fontSize: 11, marginBottom: 4 },
   overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#00000066' },
   paymentModal: { maxHeight: '85%', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: spacing.lg },
   paymentContent: { gap: spacing.md, paddingBottom: spacing.xl },

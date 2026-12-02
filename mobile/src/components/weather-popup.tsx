@@ -7,6 +7,7 @@ import { getWeather } from '@/services/api';
 import { useAuth } from '@/context/auth-context';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { spacing } from '@/theme/spacing';
+import { typography } from '@/theme/typography';
 
 export function WeatherPopup() {
   const [visible, setVisible] = useState(false);
@@ -53,20 +54,23 @@ export function WeatherPopup() {
 
   return (
     <>
-      <Pressable onPress={() => setVisible(true)} accessibilityRole="button">
-        <Card tight>
+      <Pressable
+        onPress={() => setVisible(true)}
+        accessibilityRole="button"
+        accessibilityLabel={`Farm weather, ${Math.round(data.temperature ?? 0)} degrees, ${data.condition}. Tap for forecast.`}
+        style={[styles.weatherCard, { backgroundColor: colors.blue }]}
+      >
           <View style={styles.summary}>
-            <Text style={styles.icon}>{data.icon}</Text>
+            <View style={styles.weatherIcon}><Text style={styles.icon}>{data.icon}</Text></View>
             <View style={{ flex: 1 }}>
-              <SectionLabel>{data.place || 'Farm weather'}</SectionLabel>
-              <Text style={[styles.temperature, { color: colors.text }]}>
+              <Text style={styles.place}>{data.place || 'Farm weather'}</Text>
+              <Text style={styles.temperature}>
                 {Math.round(data.temperature ?? 0)}°C · {data.condition}
               </Text>
-              <Body muted>Tap for forecast and conditions</Body>
+              <Text style={styles.weatherHint}>Tap for forecast and conditions</Text>
             </View>
-            <Text style={[styles.chevron, { color: colors.primary }]}>›</Text>
+            <Text style={styles.chevron}>›</Text>
           </View>
-        </Card>
       </Pressable>
 
       <Modal visible={visible} transparent animationType="slide" onRequestClose={() => setVisible(false)}>
@@ -87,8 +91,8 @@ export function WeatherPopup() {
               <Body>Today: High {data.high}° · Low {data.low}°</Body>
               {data.forecast?.map((day) => (
                 <View key={day.day} style={[styles.forecast, { borderTopColor: colors.line }]}>
-                  <Text style={{ color: colors.text, flex: 1 }}>{day.day}</Text>
-                  <Text style={{ color: colors.text }}>{day.icon} {day.high}° / {day.low}°</Text>
+                  <Text style={{ color: colors.text, flex: 1, fontFamily: typography.bodyFamily }}>{day.day}</Text>
+                  <Text style={{ color: colors.text, fontFamily: typography.bodyMedium }}>{day.icon} {day.high}° / {day.low}°</Text>
                 </View>
               ))}
               <Body muted>
@@ -105,9 +109,13 @@ export function WeatherPopup() {
 
 const styles = StyleSheet.create({
   summary: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  icon: { fontSize: 34 },
-  temperature: { fontSize: 17, fontWeight: '700', marginVertical: 3 },
-  chevron: { fontSize: 30, fontWeight: '300' },
+  weatherCard: { borderRadius: 26, padding: spacing.lg, overflow: 'hidden' },
+  weatherIcon: { width: 56, height: 56, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
+  icon: { fontSize: 32 },
+  place: { color: '#FBF5E9', fontFamily: typography.bodyBold, fontSize: 11, letterSpacing: 0.4 },
+  temperature: { color: '#FBF5E9', fontFamily: typography.displayMedium, fontSize: 19, marginVertical: 3 },
+  weatherHint: { color: 'rgba(251,245,233,0.74)', fontFamily: typography.bodyFamily, fontSize: 12 },
+  chevron: { color: '#FBF5E9', fontFamily: typography.bodyFamily, fontSize: 30, fontWeight: '300' },
   overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#00000066' },
   modal: { maxHeight: '80%', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: spacing.lg },
   modalContent: { gap: spacing.md, paddingBottom: spacing.xl },

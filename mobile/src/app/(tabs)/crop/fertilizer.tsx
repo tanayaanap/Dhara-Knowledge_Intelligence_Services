@@ -3,10 +3,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Controller, useForm } from 'react-hook-form';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Body, Button, Card, ChipGroup, Field, Screen, Title, SectionLabel, Badge } from '@/components/ui';
+import { CropBackButton } from '@/components/crop-back-button';
 import { getMlOptions, recommendFertilizer } from '@/services/api';
 import { useLocale } from '@/i18n';
 import { spacing } from '@/theme/spacing';
-import { Stack } from 'expo-router';
 import { FertilizerDetails } from '@/components/fertilizer-details';
 
 type FormValues = {
@@ -53,9 +53,9 @@ export default function FertilizerScreen() {
 
   return (
     <Screen>
-      <Stack.Screen options={{ headerShown: true, title: t('crop.title') }} />
       <SafeAreaView style={styles.safe}>
         <ScrollView contentContainerStyle={styles.list}>
+          <CropBackButton href="/crop" />
           <SectionLabel>{t('fertilizer.label')}</SectionLabel>
           <Title>{t('fertilizer.title')}</Title>
           <Body muted>{t('fertilizer.subtitle')}</Body>

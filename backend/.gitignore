@@ -1,0 +1,4 @@
+.env
+dhara.db
+__pycache__/
+venv/

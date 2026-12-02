@@ -21,6 +21,23 @@ import {
   ConsultationReceipt,
 } from '@/types/api';
 import { getSessionCookie, setSessionCookie } from './session-store';
+import { Platform } from 'react-native';
+
+type UploadFile = { uri: string; name: string; mimeType?: string };
+
+async function appendFile(form: FormData, field: string, file: UploadFile, fallbackType: string) {
+  if (Platform.OS === 'web') {
+    // Browsers need a real Blob/File, not the React Native { uri } object
+    const blob = await (await fetch(file.uri)).blob();
+    form.append(field, blob, file.name);
+  } else {
+    form.append(field, {
+      uri: file.uri,
+      name: file.name,
+      type: file.mimeType || fallbackType,
+    } as unknown as Blob);
+  }
+}
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
@@ -83,16 +100,17 @@ export async function predictCrop(input: CropPredictionInput) {
   return data;
 }
 
-export async function scanSoilReport(file: { uri: string; name: string; mimeType?: string }) {
+export async function scanSoilReport(file: UploadFile) {
   const form = new FormData();
-  form.append('file', {
-    uri: file.uri,
-    name: file.name,
-    type: file.mimeType || 'application/octet-stream',
-  } as unknown as Blob);
-  const { data } = await api.post<OcrScanResult>('/api/ocr-scan', form, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
+  await appendFile(form, 'file', file, 'application/octet-stream');
+  const { data } = await api.post<OcrScanResult>('/api/ocr-scan', form);
+  return data;
+}
+
+export async function predictDisease(file: UploadFile) {
+  const form = new FormData();
+  await appendFile(form, 'image', file, 'image/jpeg');
+  const { data } = await api.post<DiseaseResult>('/api/predict-disease', form);
   return data;
 }
 
@@ -110,19 +128,6 @@ export async function getMlOptions() {
 
 export async function recommendFertilizer(input: FertilizerInput) {
   const { data } = await api.post<FertilizerResult>('/api/recommend-fertilizer', input);
-  return data;
-}
-
-export async function predictDisease(file: { uri: string; name: string; mimeType?: string }) {
-  const form = new FormData();
-  form.append('image', {
-    uri: file.uri,
-    name: file.name,
-    type: file.mimeType || 'image/jpeg',
-  } as unknown as Blob);
-  const { data } = await api.post<DiseaseResult>('/api/predict-disease', form, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
   return data;
 }
 
