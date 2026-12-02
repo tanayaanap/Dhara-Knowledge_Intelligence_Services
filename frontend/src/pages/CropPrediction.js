@@ -1,6 +1,5 @@
 import React, { useState, useRef } from 'react'
 import axios from 'axios';
-import WeatherPopup from '../components/WeatherPopup';
 
 // Relative path (routed through the CRA dev-server proxy) instead of an
 // absolute URL -- an absolute URL makes every request cross-origin, and the
@@ -19,27 +18,26 @@ const INPUT_FIELDS = [
 ];
 
 // The 12 Soil Health Card parameters the backend's OCR pipeline extracts.
-// Keys must match app.py's SOIL_FIELD_KEYS exactly.
 const SHC_FIELDS = [
-  { key: 'nitrogen',   label: 'Nitrogen (N)',              unit: 'kg/ha', icon: '🌱' },
-  { key: 'phosphorus', label: 'Phosphorus (P)',             unit: 'kg/ha', icon: '🧪' },
-  { key: 'potassium',  label: 'Potassium (K)',              unit: 'kg/ha', icon: '💊' },
-  { key: 'ph',         label: 'pH',                         unit: '',      icon: '⚗️' },
-  { key: 'ec',         label: 'Electrical Conductivity',    unit: 'dS/m',  icon: '⚡' },
-  { key: 'oc',         label: 'Organic Carbon',             unit: '%',     icon: '🌿' },
-  { key: 'sulphur',    label: 'Sulphur (S)',                unit: 'ppm',   icon: '🟡' },
-  { key: 'zinc',       label: 'Zinc (Zn)',                  unit: 'ppm',   icon: '🔘' },
-  { key: 'iron',       label: 'Iron (Fe)',                  unit: 'ppm',   icon: '⚙️' },
-  { key: 'manganese',  label: 'Manganese (Mn)',             unit: 'ppm',   icon: '🔩' },
-  { key: 'copper',     label: 'Copper (Cu)',                unit: 'ppm',   icon: '🟠' },
-  { key: 'boron',      label: 'Boron (B)',                  unit: 'ppm',   icon: '🔸' },
+  { key: 'nitrogen', label: 'Nitrogen (N)', unit: 'kg/ha', icon: '🌱' },
+  { key: 'phosphorus', label: 'Phosphorus (P)', unit: 'kg/ha', icon: '🧪' },
+  { key: 'potassium', label: 'Potassium (K)', unit: 'kg/ha', icon: '💊' },
+  { key: 'ph', label: 'pH', unit: '', icon: '⚗️' },
+  { key: 'ec', label: 'Electrical Conductivity', unit: 'dS/m', icon: '⚡' },
+  { key: 'oc', label: 'Organic Carbon', unit: '%', icon: '🌿' },
+  { key: 'sulphur', label: 'Sulphur (S)', unit: 'ppm', icon: '🟡' },
+  { key: 'zinc', label: 'Zinc (Zn)', unit: 'ppm', icon: '🔘' },
+  { key: 'iron', label: 'Iron (Fe)', unit: 'ppm', icon: '⚙️' },
+  { key: 'manganese', label: 'Manganese (Mn)', unit: 'ppm', icon: '🔩' },
+  { key: 'copper', label: 'Copper (Cu)', unit: 'ppm', icon: '🟠' },
+  { key: 'boron', label: 'Boron (B)', unit: 'ppm', icon: '🔸' },
 ];
 
 const STATUS_STYLES = {
-  optimal:    { text: 'Optimal for this crop', className: 'bg-green-100 text-green-700' },
-  acceptable: { text: 'Acceptable',            className: 'bg-blue-100 text-blue-700' },
-  below:      { text: 'Below typical range',   className: 'bg-amber-100 text-amber-700' },
-  above:      { text: 'Above typical range',   className: 'bg-amber-100 text-amber-700' },
+  optimal: { text: 'Optimal for this crop', className: 'bg-green-100 text-green-700' },
+  acceptable: { text: 'Acceptable', className: 'bg-blue-100 text-blue-700' },
+  below: { text: 'Below typical range', className: 'bg-amber-100 text-amber-700' },
+  above: { text: 'Above typical range', className: 'bg-amber-100 text-amber-700' },
 };
 
 function StatusBadge({ status }) {
@@ -51,9 +49,6 @@ function StatusBadge({ status }) {
   );
 }
 
-// Out-of-training-range warning -- shown when the model is extrapolating
-// beyond anything it saw during training, so the confidence score shouldn't
-// be trusted at face value. See app.py's check_out_of_training_range().
 function OutOfRangeWarning({ items }) {
   if (!items || items.length === 0) return null;
   return (
@@ -205,19 +200,15 @@ function CropPrediction() {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
+  // Core prediction function — accepts formData directly so we can call it
+  // from both the submit button AND from useExtractedValues without a stale
+  // closure on the state setter.
+  const runPrediction = async (data) => {
     const CLIMATE_KEYS = ['temperature', 'humidity', 'rainfall'];
-    for (let key in formData) {
-      if (!CLIMATE_KEYS.includes(key) && formData[key] === "") {
-        setError("Please fill N, P, K and pH!");
-        return;
-      }
-    }
-    // Climate is sent only if ALL THREE are filled. Otherwise it is omitted so the
+
+    // Climate is sent only if ALL THREE are filled. Otherwise omitted so the
     // backend fetches it from the logged-in user's saved location (Open-Meteo).
-    const climateFilled = CLIMATE_KEYS.every((k) => formData[k] !== "");
+    const climateFilled = CLIMATE_KEYS.every((k) => data[k] !== "");
 
     setLoading(true);
     setError(null);
@@ -227,20 +218,19 @@ function CropPrediction() {
       const response = await axios.post(
         `${BACKEND_URL}/api/predict`,
         {
-          N: Number(formData.nitrogen),
-          P: Number(formData.phosphorus),
-          K: Number(formData.potassium),
-          ph: Number(formData.ph),
+          N: Number(data.nitrogen),
+          P: Number(data.phosphorus),
+          K: Number(data.potassium),
+          ph: Number(data.ph),
           ...(climateFilled && {
             use_manual_climate: true,
-            temperature: Number(formData.temperature),
-            humidity: Number(formData.humidity),
-            rainfall: Number(formData.rainfall),
+            temperature: Number(data.temperature),
+            humidity: Number(data.humidity),
+            rainfall: Number(data.rainfall),
           }),
         },
         { withCredentials: true }
       );
-
       setResult(response.data);
     } catch (err) {
       console.log("ERROR:", err.response?.data || err.message);
@@ -248,6 +238,18 @@ function CropPrediction() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const CLIMATE_KEYS = ['temperature', 'humidity', 'rainfall'];
+    for (let key in formData) {
+      if (!CLIMATE_KEYS.includes(key) && formData[key] === "") {
+        setError("Please fill N, P, K and pH!");
+        return;
+      }
+    }
+    await runPrediction(formData);
   };
 
   // --- OCR Upload Handlers ---
@@ -262,14 +264,20 @@ function CropPrediction() {
     setScanError(null);
   };
 
-  const handleDragOver = (e) => { e.preventDefault(); setIsDragging(true); };
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    setIsDragging(true);
+  };
+
   const handleDragLeave = () => setIsDragging(false);
+
   const handleDrop = (e) => {
     e.preventDefault();
     setIsDragging(false);
     const file = e.dataTransfer.files[0];
     if (file) acceptFile(file);
   };
+
   const handleFileSelect = (e) => {
     const file = e.target.files[0];
     if (file) acceptFile(file);
@@ -278,18 +286,23 @@ function CropPrediction() {
 
   const handleScan = async () => {
     if (!uploadFile) return;
+
     setScanning(true);
     setScanError(null);
     setScanResult(null);
+
     const fd = new FormData();
     fd.append('file', uploadFile);
+
     try {
       const res = await fetch(`${BACKEND_URL}/api/ocr-scan`, {
         method: 'POST',
         credentials: 'include',
         body: fd,
       });
+
       const data = await res.json();
+
       if (data.success) {
         setScanResult(data);
       } else {
@@ -302,31 +315,63 @@ function CropPrediction() {
     }
   };
 
-  // Maps the extracted SHC fields (nitrogen/phosphorus/potassium/ph) onto the
-  // manual form's model inputs. Micronutrients (S, Zn, Fe, Mn, Cu, B) aren't
-  // model inputs -- they only feed the Soil Health Insights panel -- so they
-  // aren't copied here.
-  const useExtractedValues = () => {
+  // Maps extracted SHC fields onto the form AND immediately runs prediction.
+  // Key: we build the payload locally and pass it directly to runPrediction
+  // so we never depend on React state being flushed before the API call fires.
+  // Tab switch happens AFTER prediction returns so the result is visible
+  // immediately when the manual tab renders — no second button press needed.
+  const useExtractedValues = async () => {
     if (!scanResult?.extracted) return;
-    const updated = { ...formData };
+
+    // Build the form values locally — don't rely on setFormData flushing first
+    const updated = {
+      nitrogen:    '',
+      phosphorus:  '',
+      potassium:   '',
+      ph:          '',
+      temperature: '',
+      humidity:    '',
+      rainfall:    '',
+    };
+
     ['nitrogen', 'phosphorus', 'potassium', 'ph'].forEach((key) => {
-      if (scanResult.extracted[key] !== undefined && scanResult.extracted[key] !== null) {
-        updated[key] = String(scanResult.extracted[key]);
-      }
+      const value = scanResult.extracted?.[key];
+      updated[key] = value !== undefined && value !== null ? String(value) : '';
     });
-    if (scanResult.climate) {
+
+    // Use real climate only if the backend actually fetched it from the user's
+    // saved location. If location_used is falsy, omit climate so /api/predict
+    // re-fetches fresh data server-side rather than using stale defaults.
+    if (scanResult.climate?.location_used) {
       updated.temperature = String(scanResult.climate.temperature);
-      updated.humidity = String(scanResult.climate.humidity);
-      updated.rainfall = String(scanResult.climate.rainfall);
+      updated.humidity    = String(scanResult.climate.humidity);
+      updated.rainfall    = String(scanResult.climate.rainfall);
     }
+
+    // Check required fields before doing anything visible
+    const required = ['nitrogen', 'phosphorus', 'potassium', 'ph'];
+    const missing = required.filter((k) => !updated[k] && updated[k] !== '0');
+    if (missing.length > 0) {
+      setError(`Please fill missing required fields: ${missing.join(', ')}`);
+      setActiveTab('manual');
+      setFormData(updated);
+      return;
+    }
+
+    setError(null);
+    // Update form state so the manual tab shows the filled values
     setFormData(updated);
+
+    // Run prediction with the locally-built values — no state flush needed
+    await runPrediction(updated);
+
+    // Switch to manual tab AFTER prediction completes so result is already set
+    // when the tab renders. This prevents the "blank manual tab" flash.
     setActiveTab('manual');
   };
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-green-50 to-white dark:from-slate-900 dark:to-slate-800 py-12">
-      
-      
       <div className="container mx-auto px-6">
         <div className="max-w-4xl mx-auto">
 
@@ -365,7 +410,7 @@ function CropPrediction() {
 
           {/* ── Manual Entry Tab ── */}
           {activeTab === 'manual' && (
-            <div className="bg-white rounded-2xl shadow-xl p-8 mb-8 dark:bg-slate-600/80 backdrop:blur-sm">
+            <div className="bg-white rounded-2xl shadow-xl p-8 mb-8 dark:bg-slate-600/80 dark:backdrop-blur-sm">
               <form onSubmit={handleSubmit}>
                 <div className="grid md:grid-cols-2 gap-6 mb-8">
                   {INPUT_FIELDS.map((field) => (
@@ -420,20 +465,25 @@ function CropPrediction() {
                   : {result.climate.temperature}°C, {result.climate.humidity}% humidity, {result.climate.rainfall}mm annual rain
                 </p>
               )}
-              <ResultBlock results={result?.results} insights={result?.insights} explanation={result?.explanation} />
+
+              <ResultBlock
+                results={result?.results}
+                insights={result?.insights}
+                explanation={result?.explanation}
+              />
             </div>
           )}
           {/* END Manual Entry Tab */}
 
           {/* ── Upload Report Tab ── */}
           {activeTab === 'upload' && (
-          <div className="bg-white rounded-2xl shadow-xl p-8 mb-8 dark:bg-gray-600/80 backdrop-blur-sm">
-            <h2 className="text-lg font-bold text-gray-800 mb-1 dark:text-gray-200">
+            <div className="bg-white rounded-2xl shadow-xl p-8 mb-8 dark:bg-gray-600/80 backdrop-blur-sm">
+              <h2 className="text-lg font-bold text-gray-800 mb-1 dark:text-gray-200">
                 Upload Soil Test Report
-            </h2>
+              </h2>
 
               <p className="text-sm text-gray-500 mb-6">
-                Upload an image or PDF of your soil test report — we'll extract the values automatically using OCR.
+                Upload an image or PDF of your soil test report — we'll extract the values and predict the best crop automatically.
               </p>
 
               {/* Drop Zone */}
@@ -456,8 +506,12 @@ function CropPrediction() {
                   onChange={handleFileSelect}
                 />
                 <div className="text-5xl mb-4">📤</div>
-                <p className="text-gray-700 font-medium mb-1 dark:text-gray-300">Drag &amp; drop your soil report here</p>
-                <p className="text-gray-400 text-sm mb-4 dark:text-gray-300">or click to browse files</p>
+                <p className="text-gray-700 font-medium mb-1 dark:text-gray-300">
+                  Drag &amp; drop your soil report here
+                </p>
+                <p className="text-gray-400 text-sm mb-4 dark:text-gray-300">
+                  or click to browse files
+                </p>
                 <span className="inline-block px-4 py-1.5 bg-green-100 text-green-700 rounded-full text-xs font-medium dark:bg-green-900/50 dark:text-gray-300">
                   Supports: JPG, PNG, PDF
                 </span>
@@ -470,8 +524,12 @@ function CropPrediction() {
                     {uploadFile.type === 'application/pdf' ? '📄' : '🖼️'}
                   </span>
                   <div className="flex-1 min-w-0">
-                    <p className="font-medium text-gray-800 truncate text-sm">{uploadFile.name}</p>
-                    <p className="text-xs text-gray-500">{(uploadFile.size / 1024).toFixed(1)} KB</p>
+                    <p className="font-medium text-gray-800 truncate text-sm">
+                      {uploadFile.name}
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      {(uploadFile.size / 1024).toFixed(1)} KB
+                    </p>
                   </div>
                   <button
                     onClick={(e) => {
@@ -548,10 +606,14 @@ function CropPrediction() {
                               <td className={`p-2 ${missing ? "text-gray-400" : "text-gray-800 font-medium"}`}>
                                 {missing ? "Not found" : value}
                                 {fromGemini && (
-                                  <span className="ml-2 text-xs px-1.5 py-0.5 rounded bg-purple-100 text-purple-600">AI-assisted</span>
+                                  <span className="ml-2 text-xs px-1.5 py-0.5 rounded bg-purple-100 text-purple-600">
+                                    AI-assisted
+                                  </span>
                                 )}
                                 {unitNote && (
-                                  <div className="text-xs text-gray-400 mt-0.5">{unitNote}</div>
+                                  <div className="text-xs text-gray-400 mt-0.5">
+                                    {unitNote}
+                                  </div>
                                 )}
                               </td>
                               <td className="p-2 text-gray-500">{item.unit || '—'}</td>
@@ -562,7 +624,21 @@ function CropPrediction() {
                     </table>
                   </div>
 
-                  {/* Climate data (never comes from the report itself -- fetched by location) */}
+                  {scanResult.missing_required?.length > 0 && (
+                    <div className="mt-4 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800">
+                      <p className="font-semibold mb-1">
+                        ⚠️ Some required soil parameters are missing
+                      </p>
+                      <p className="text-sm">
+                        Please enter the missing values manually before generating your crop recommendation.
+                      </p>
+                      <p className="text-sm mt-2 font-medium">
+                        Missing: {scanResult.missing_required.join(', ')}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Climate data */}
                   {scanResult.climate && (
                     <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800">
                       <div className="font-semibold mb-1">
@@ -578,20 +654,40 @@ function CropPrediction() {
                     </div>
                   )}
 
-                  {Object.keys(scanResult.extracted || {}).length > 0 ? (
-                    <button
-                      onClick={useExtractedValues}
-                      className="w-full mt-4 py-2 bg-green-500 text-white rounded-lg font-medium hover:bg-green-600 transition-colors"
-                    >
-                      Use These Values in Manual Form
-                    </button>
-                  ) : (
-                    <p className="mt-4 text-center text-sm text-gray-500">
-                      No values extracted — try a clearer scan, or enter values manually.
-                    </p>
-                  )}
+                  {/* Auto-predict button — now triggers prediction directly */}
+                  <button
+                    onClick={useExtractedValues}
+                    disabled={loading}
+                    className="w-full mt-4 py-3 bg-green-500 text-white rounded-lg font-medium hover:bg-green-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  >
+                    {loading ? (
+                      <>
+                        <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                        </svg>
+                        Predicting Crop...
+                      </>
+                    ) : '🌾 Use Values & Predict Crop'}
+                  </button>
 
-                  <ResultBlock results={scanResult.results} insights={scanResult.insights} explanation={scanResult.explanation} />
+                  {scanResult.insights?.length > 0 && (
+                    <div className="mt-4 space-y-2">
+                      <h4 className="font-semibold text-gray-700">Initial Soil Insights</h4>
+                      {scanResult.insights.map((ins, i) => (
+                        <div
+                          key={i}
+                          className={`p-3 rounded-lg text-sm ${
+                            ins.severity === 'warning'
+                              ? 'bg-amber-50 text-amber-800'
+                              : 'bg-green-50 text-green-800'
+                          }`}
+                        >
+                          <span className="font-semibold">{ins.parameter}:</span> {ins.advice}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
               {/* END Extraction Results */}
@@ -603,8 +699,6 @@ function CropPrediction() {
         </div>
       </div>
     </div>
-  
-  
   );
 }
 
