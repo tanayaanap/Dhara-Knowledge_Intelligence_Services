@@ -255,7 +255,7 @@ export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
   const initials = name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('');
   return (
     <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: colors.primarySoft }]}>
-      <Text style={{ color: colors.primary, fontWeight: '700', fontSize: size * 0.38 }}>{initials}</Text>
+      <Text style={{ color: colors.primary, fontFamily: typography.bodyBold, fontSize: size * 0.38 }}>{initials}</Text>
     </View>
   );
 }
@@ -365,47 +365,47 @@ const styles = StyleSheet.create({
 
   section: { gap: spacing.md, marginBottom: spacing.xl },
   sectionHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.sm },
-  sectionAction: { fontSize: typography.small, fontWeight: '700' },
+  sectionAction: { fontFamily: typography.bodyBold, fontSize: typography.small },
 
   divider: { height: StyleSheet.hairlineWidth, width: '100%' },
 
   card: {
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.lg,
-    shadowColor: '#0B221D',
+    borderRadius: radius.xl,
+    shadowColor: '#332C1D',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.06,
-    shadowRadius: 14,
-    elevation: 2,
+    shadowOpacity: 0.05,
+    shadowRadius: 16,
+    elevation: 1,
   },
 
-  title: { fontSize: typography.title, fontWeight: '800', letterSpacing: -0.4 },
-  h2: { fontSize: typography.h2, fontWeight: '700', letterSpacing: -0.2 },
-  body: { fontSize: typography.body, lineHeight: 22 },
+  title: { fontFamily: typography.display, fontSize: typography.title, letterSpacing: -0.6, lineHeight: typography.title + 8 },
+  h2: { fontFamily: typography.displayMedium, fontSize: typography.h2, letterSpacing: -0.2 },
+  body: { fontFamily: typography.bodyFamily, fontSize: typography.body, lineHeight: 25 },
   eyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   eyebrowDot: { width: 6, height: 6, borderRadius: 3 },
-  eyebrow: { fontSize: typography.small, fontWeight: '700' },
+  eyebrow: { fontFamily: typography.bodyBold, fontSize: typography.eyebrow, letterSpacing: 0.9 },
 
   button: {
     minHeight: 52,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
     gap: spacing.sm,
   },
-  buttonText: { fontSize: 16, fontWeight: '700' },
+  buttonText: { fontFamily: typography.bodyBold, fontSize: 16 },
 
   iconButton: { alignItems: 'center', justifyContent: 'center' },
 
   listRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
   listRowIcon: { width: 36, height: 36, borderRadius: radius.sm ?? 8, alignItems: 'center', justifyContent: 'center' },
-  listRowTitle: { fontSize: 15, fontWeight: '600' },
-  listRowSubtitle: { fontSize: 13 },
-  listRowValue: { fontSize: 14, fontWeight: '500' },
+  listRowTitle: { fontFamily: typography.bodyMedium, fontSize: 15 },
+  listRowSubtitle: { fontFamily: typography.bodyFamily, fontSize: 13 },
+  listRowValue: { fontFamily: typography.bodyMedium, fontSize: 14 },
 
   badge: { alignSelf: 'flex-start', paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.full ?? 999 },
-  badgeText: { fontSize: 12, fontWeight: '700' },
+  badgeText: { fontFamily: typography.bodyBold, fontSize: 12 },
 
   avatar: { alignItems: 'center', justifyContent: 'center' },
 
@@ -413,12 +413,12 @@ const styles = StyleSheet.create({
   emptyIcon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.xs },
 
   fieldWrap: { gap: spacing.xs },
-  label: { fontSize: typography.small, fontWeight: '700' },
-  inputWrap: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.md, paddingHorizontal: spacing.md, minHeight: 50 },
-  input: { flex: 1, fontSize: 16, paddingVertical: 0 },
-  helperText: { fontSize: 12 },
+  label: { fontFamily: typography.bodyMedium, fontSize: typography.small },
+  inputWrap: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.lg, paddingHorizontal: spacing.md, minHeight: 52 },
+  input: { flex: 1, fontFamily: typography.bodyFamily, fontSize: 16, paddingVertical: 0 },
+  helperText: { fontFamily: typography.bodyFamily, fontSize: 12 },
     // add to styles:
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   chip: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.full ?? 999, borderWidth: 1 },
-  chipText: { fontSize: 13, fontWeight: '600' },
+  chipText: { fontFamily: typography.bodyMedium, fontSize: 13 },
 });

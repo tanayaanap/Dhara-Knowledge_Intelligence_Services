@@ -7,11 +7,11 @@ import { Controller, useForm } from 'react-hook-form';
 import { useMutation } from '@tanstack/react-query';
 import { z } from 'zod';
 import { Body, Button, Card, Divider, Field, Screen, Title, SectionLabel, Badge } from '@/components/ui';
+import { CropBackButton } from '@/components/crop-back-button';
 import { predictCrop, scanSoilReport } from '@/services/api';
 import { useLocale } from '@/i18n';
 import { spacing } from '@/theme/spacing';
 import { useAppTheme } from '@/theme/use-app-theme';
-import { Stack } from 'expo-router';
 
 const schema = z.object({
   nitrogen: z.coerce.number().min(0),
@@ -61,12 +61,11 @@ export default function CropScreen() {
     }
   };
 
-  <Stack.Screen options={{ headerShown: true, title: t('crop.title') }} />
-
   return (
     <Screen>
       <SafeAreaView style={styles.safe}>
         <ScrollView contentContainerStyle={styles.list}>
+          <CropBackButton href="/crop" />
           <SectionLabel>{t('crop.label')}</SectionLabel>
           <Title>{t('crop.title')}</Title>
           <Body muted>{t('crop.subtitle')}</Body>

@@ -1,5 +1,6 @@
 import { createContext, PropsWithChildren, useContext, useEffect, useState } from 'react';
 import { router } from 'expo-router';
+import axios from 'axios';
 import { User } from '@/types/api';
 import { clearCachedUser, clearSessionCookie, getCachedUser, setCachedUser } from '@/services/session-store';
 import * as api from '@/services/api';
@@ -32,10 +33,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
         await clearCachedUser();
       }
     } catch (error) {
-      console.error('Failed to refresh user:', error);
+      console.warn('Failed to refresh user:', error);
 
-      setUser(null);
-      await clearCachedUser();
+      // Only log the user out on a real auth failure.
+      // For network errors, keep the cached user so the app still works offline.
+      if (axios.isAxiosError(error) && error.response?.status === 401) {
+        setUser(null);
+        await clearCachedUser();
+      }
     }
   };
 

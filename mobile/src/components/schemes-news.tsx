@@ -6,6 +6,7 @@ import { getSchemesNews } from '@/services/api';
 import { useLocale } from '@/i18n';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { spacing } from '@/theme/spacing';
+import { typography } from '@/theme/typography';
 
 const topics = [
   ['all', 'Latest'],
@@ -50,7 +51,7 @@ export function SchemesNews() {
               onPress={() => setTopic(key)}
               style={[styles.chip, { backgroundColor: selected ? colors.primary : colors.elevated }]}
             >
-              <Text style={{ color: selected ? '#FFFFFF' : colors.text, fontSize: 12, fontWeight: '700' }}>
+              <Text style={{ color: selected ? '#FFFFFF' : colors.text, fontFamily: typography.bodyBold, fontSize: 12 }}>
                 {label}
               </Text>
             </Pressable>
@@ -89,7 +90,7 @@ const styles = StyleSheet.create({
   topics: { gap: spacing.xs, paddingVertical: spacing.sm },
   chip: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: 999 },
   story: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm, gap: 4 },
-  tag: { fontSize: 11, fontWeight: '700' },
-  headline: { fontSize: 14, fontWeight: '600', lineHeight: 20 },
-  meta: { fontSize: 11 },
+  tag: { fontFamily: typography.bodyBold, fontSize: 11 },
+  headline: { fontFamily: typography.displayMedium, fontSize: 17, lineHeight: 23 },
+  meta: { fontFamily: typography.bodyFamily, fontSize: 11 },
 });
