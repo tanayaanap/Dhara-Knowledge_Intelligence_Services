@@ -970,6 +970,16 @@ def predict():
     try:
         data = request.get_json() or {}
 
+        required_inputs = ["N", "P", "K", "ph"]
+        missing_inputs = [
+            key for key in required_inputs
+            if data.get(key) is None or str(data.get(key)).strip() == ""
+        ]
+        if missing_inputs:
+            return jsonify({
+                "error": "Please provide all required soil values: " + ", ".join(missing_inputs)
+            }), 400
+
         N  = safe_float(data.get("N"))
         P  = safe_float(data.get("P"))
         K  = safe_float(data.get("K"))
@@ -1051,9 +1061,8 @@ def ocr_scan():
     OCR pipeline:
       1. Extract text from uploaded PDF/image (Tesseract / PyMuPDF)
       2. Parse real SHC fields (N, P, K, pH, EC, OC, Zn, Fe, Mn, Cu, B, S)
-      3. Fetch climate (temp/humidity/rainfall) from Open-Meteo using user location
-      4. Run XGBoost prediction
-      5. Generate soil insights
+      3. Fetch climate data from Open-Meteo using user location, if available
+      4. Return extracted values for review/completion in the frontend
     """
     if not OCR_AVAILABLE:
         return jsonify({"success": False,
@@ -1137,59 +1146,23 @@ def ocr_scan():
         # ── Step 3.5: Normalize units (kg/ha for N/P/K, ppm for micronutrients) ──
         extracted, unit_notes = normalize_units(extracted, raw_text)
 
-        # ── Step 4: Build model inputs ───────────────────────────────────────
-        N           = extracted.get("nitrogen")   or 50.0
-        P           = extracted.get("phosphorus") or 30.0
-        K           = extracted.get("potassium")  or 50.0
-        ph          = extracted.get("ph")         or 6.5
-        temperature = climate["temperature"]
-        humidity    = climate["humidity"]
-        rainfall    = climate["rainfall"]
-
-        used_defaults = [
-            k for k, src in [
-                ("nitrogen",   extracted.get("nitrogen")),
-                ("phosphorus", extracted.get("phosphorus")),
-                ("potassium",  extracted.get("potassium")),
-                ("ph",         extracted.get("ph")),
-            ] if src is None
+        # ── Step 4: Report missing required inputs; do not invent defaults ──
+        required_fields = ["nitrogen", "phosphorus", "potassium", "ph"]
+        missing_required = [
+            field for field in required_fields
+            if extracted.get(field) is None
         ]
-
-        results  = predict_crop(N, P, K, ph, temperature, humidity, rainfall)
         insights = generate_soil_insights(extracted)
 
-        explanation = None
-        if results:
-            explanation = generate_crop_explanation(
-                results[0]["crop"], results[0]["probability"],
-                {"N": N, "P": P, "K": K, "ph": ph,
-                 "temperature": temperature, "humidity": humidity, "rainfall": rainfall},
-            )
-
-        # ── Step 5: Save to history ──────────────────────────────────────────
-        if "user_id" in session and results:
-            h = PredictionHistory(
-                user_id    = session["user_id"],
-                source     = "ocr",
-                n=N, p=P, k=K, ph=ph,
-                temperature=temperature, humidity=humidity, rainfall=rainfall,
-                top_crop   = results[0]["crop"],
-                top_prob   = results[0]["probability"],
-            )
-            db.session.add(h)
-            db.session.commit()
-
         return jsonify({
-            "success":      True,
-            "extracted":    extracted,
-            "used_defaults": used_defaults,
-            "gemini_filled": gemini_filled,   # fields the regex missed but Gemini found
-            "unit_notes":   unit_notes,       # any unit conversions applied, for transparency
-            "climate":      climate,
-            "results":      results,
-            "insights":     insights,
-            "explanation":  explanation,
-            "raw_text":     raw_text[:1500],  # first 1500 chars for debug
+            "success": True,
+            "extracted": extracted,
+            "missing_required": missing_required,
+            "gemini_filled": gemini_filled,
+            "unit_notes": unit_notes,
+            "climate": climate,
+            "insights": insights,
+            "raw_text": raw_text[:1500],
         })
 
     except Exception as e:
