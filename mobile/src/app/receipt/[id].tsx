@@ -7,6 +7,18 @@ import { getApiError, getConsultationReceipt } from '@/services/api';
 import { spacing } from '@/theme/spacing';
 import { useLocale } from '@/i18n';
 
+// Set to false once you switch to live Razorpay keys.
+const SHOW_TEST_NOTE = true;
+
+const METHOD_LABELS: Record<string, string> = {
+  upi: 'UPI',
+  card: 'Debit / credit card',
+  netbanking: 'Net banking',
+  wallet: 'Wallet',
+  paylater: 'Pay Later',
+  emi: 'EMI',
+};
+
 function ReceiptRow({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.row}>
@@ -27,6 +39,7 @@ export default function ReceiptScreen() {
   });
   const receipt = receiptQuery.data;
   const date = (value: string) => value ? new Date(value).toLocaleString(locale) : '—';
+  const methodLabel = (m: string) => METHOD_LABELS[m] || m;
 
   return (
     <Screen>
@@ -37,12 +50,12 @@ export default function ReceiptScreen() {
           {receiptQuery.isError ? <Body>{getApiError(receiptQuery.error, 'Could not load receipt.')}</Body> : null}
           {receipt ? (
             <Card>
-              <SectionLabel>DharaAI · Demo receipt</SectionLabel>
+              <SectionLabel>DharaAI · Payment receipt · PAID</SectionLabel>
               <Title>Consultation fee receipt</Title>
               <ReceiptRow label="Receipt number" value={receipt.receipt_no} />
-              <ReceiptRow label="Reference" value={receipt.reference} />
+              <ReceiptRow label="Payment ID (Razorpay)" value={receipt.reference} />
               <ReceiptRow label="Paid on" value={date(receipt.paid_at)} />
-              <ReceiptRow label="Payment method" value={receipt.method} />
+              <ReceiptRow label="Payment method" value={methodLabel(receipt.method)} />
               <ReceiptRow label="Farmer" value={receipt.farmer_name} />
               <ReceiptRow
                 label="Expert"
@@ -55,7 +68,10 @@ export default function ReceiptScreen() {
                 <Body>Total</Body>
                 <Title>{`₹${Number(receipt.amount).toFixed(2)}`}</Title>
               </View>
-              <Body muted>Demo receipt only. This is not a real payment confirmation.</Body>
+              <Body muted>Payment processed securely by Razorpay. DharaAI does not see or store your card, UPI or bank details.</Body>
+              {SHOW_TEST_NOTE ? (
+                <Body muted>Razorpay test mode: this is a test transaction and no real money was charged.</Body>
+              ) : null}
               <Link href={{ pathname: '/consultation/[id]', params: { id } }} asChild>
                 <Button label="Back to chat" icon="chatbubble-outline" tone="outline" />
               </Link>

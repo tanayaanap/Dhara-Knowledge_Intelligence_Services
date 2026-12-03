@@ -214,8 +214,8 @@ class ChatMessage(db.Model):
 
 class Payment(db.Model):
     """
-    DEMO payment: records that a farmer "paid" for a completed consultation.
-    No real money moves and no card/UPI details are collected or stored.
+    A verified Razorpay payment for a completed consultation. Created ONLY after the server has
+    checked Razorpay's signature. No card/UPI details are ever received or stored.
     One payment per consultation (unique constraint also blocks double-paying in a race).
     """
     __tablename__ = "payment"
@@ -225,8 +225,23 @@ class Payment(db.Model):
     farmer_id       = db.Column(db.Integer, db.ForeignKey("user.id"),   nullable=False)
     expert_id       = db.Column(db.Integer, db.ForeignKey("expert.id"), nullable=False)
     amount          = db.Column(db.Float, nullable=False)
-    method          = db.Column(db.String(20), default="upi")      # upi | card | netbanking
+    method          = db.Column(db.String(20), default="upi")      # as reported by Razorpay: upi | card | netbanking | wallet ...
     status          = db.Column(db.String(20), default="paid")
     receipt_no      = db.Column(db.String(30), unique=True)
-    reference       = db.Column(db.String(30), default="")         # fake transaction id
+    reference       = db.Column(db.String(30), default="")         # Razorpay payment id (pay_xxxxxxxxxxxxxx)
     paid_at         = db.Column(db.DateTime, default=datetime.datetime.utcnow)
+
+
+class PaymentOrder(db.Model):
+    """
+    One Razorpay order per consultation, created when the farmer clicks Pay.
+    A Payment row (and receipt) is created only after the payment is verified.
+    New table: db.create_all() adds it without touching existing ones.
+    """
+    __tablename__ = "payment_order"
+
+    id              = db.Column(db.Integer, primary_key=True)
+    consultation_id = db.Column(db.Integer, db.ForeignKey("consultation.id"), unique=True, nullable=False)
+    order_id        = db.Column(db.String(64), nullable=False)
+    amount_paise    = db.Column(db.Integer, nullable=False)
+    created_at      = db.Column(db.DateTime, default=datetime.datetime.utcnow)

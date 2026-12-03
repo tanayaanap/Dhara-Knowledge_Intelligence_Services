@@ -19,6 +19,9 @@ import {
   Consultation,
   ConsultationPollResult,
   ConsultationReceipt,
+  ConsultationPaymentOrder,
+  ConsultationPaymentResult,
+  RazorpayPaymentResponse,
 } from '@/types/api';
 import { getSessionCookie, setSessionCookie } from './session-store';
 import { Platform } from 'react-native';
@@ -201,12 +204,16 @@ export async function sendConsultationMessage(id: string, text: string) {
   return data;
 }
 
-export async function payConsultation(id: string, method: 'upi' | 'card' | 'netbanking') {
-  const { data } = await api.post<{
-    success: boolean;
-    payment: Consultation['payment'];
-    consultation: Consultation;
-  }>(`/api/consultations/${id}/pay`, { method });
+export async function createConsultationPaymentOrder(id: string) {
+  const { data } = await api.post<ConsultationPaymentOrder>(`/api/consultations/${id}/pay/order`, {});
+  return data;
+}
+
+export async function verifyConsultationPayment(id: string, payment: RazorpayPaymentResponse) {
+  const { data } = await api.post<ConsultationPaymentResult>(
+    `/api/consultations/${id}/pay/verify`,
+    payment,
+  );
   return data;
 }
 

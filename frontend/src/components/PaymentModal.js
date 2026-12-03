@@ -3,32 +3,70 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api, money } from '../lib/expertApi';
 
-const METHODS = [
-    { id: 'upi', icon: '📱', label: 'experts.pay.upi' },
-    { id: 'card', icon: '💳', label: 'experts.pay.card' },
-    { id: 'netbanking', icon: '🏦', label: 'experts.pay.netbanking' },
-];
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Loads Razorpay's checkout script once.
+function loadRazorpay() {
+    return new Promise((resolve, reject) => {
+        if (window.Razorpay) return resolve();
+        const s = document.createElement('script');
+        s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+        s.onload = () => resolve();
+        s.onerror = () => reject(new Error('Could not load Razorpay. Check your internet connection.'));
+        document.body.appendChild(s);
+    });
+}
 
-// DEMO checkout window. It looks like a payment step but collects NO card/UPI/bank details
-// and moves no money; the backend just records the payment and issues a receipt.
+// Real checkout via Razorpay. Flow:
+//   1. POST /pay/order  -> server creates a Razorpay order for the billed amount
+//   2. Razorpay window  -> farmer picks UPI / card / netbanking and pays (we never see these details)
+//   3. POST /pay/verify -> server verifies Razorpay's signature, then creates the Payment + receipt
 function PaymentModal({ consultation, onPaid, onClose }) {
     const { t } = useTranslation();
-    const [method, setMethod] = useState('upi');
     const [step, setStep] = useState('choose');     // choose | processing | success
     const [error, setError] = useState(null);
     const [payment, setPayment] = useState(null);
 
-    const confirm = async () => {
-        setStep('processing'); setError(null);
+    const verify = async (resp) => {
+        setStep('processing');
         try {
-            const [d] = await Promise.all([
-                api(`/api/consultations/${consultation.id}/pay`, { method: 'POST', body: { method } }),
-                sleep(1500),                          // short pause so the demo feels like a real payment
-            ]);
+            const d = await api(`/api/consultations/${consultation.id}/pay/verify`, {
+                method: 'POST',
+                body: {
+                    razorpay_order_id: resp.razorpay_order_id,
+                    razorpay_payment_id: resp.razorpay_payment_id,
+                    razorpay_signature: resp.razorpay_signature,
+                },
+            });
             setPayment(d.payment);
             setStep('success');
             onPaid(d.consultation);
+        } catch (err) {
+            setError(err.message || t('experts.pay.failed'));
+            setStep('choose');
+        }
+    };
+
+    const pay = async () => {
+        setStep('processing'); setError(null);
+        try {
+            await loadRazorpay();
+            const o = await api(`/api/consultations/${consultation.id}/pay/order`, { method: 'POST', body: {} });
+            const rzp = new window.Razorpay({
+                key: o.key_id,
+                amount: o.amount,
+                currency: o.currency,
+                name: o.name,
+                description: o.description,
+                order_id: o.order_id,
+                prefill: o.prefill,
+                theme: { color: '#16a34a' },
+                handler: verify,
+                modal: { ondismiss: () => setStep('choose') },
+            });
+            rzp.on('payment.failed', (r) => {
+                setError((r && r.error && r.error.description) || t('experts.pay.failed'));
+                setStep('choose');
+            });
+            rzp.open();
         } catch (err) {
             setError(err.message || t('experts.pay.failed'));
             setStep('choose');
@@ -40,7 +78,7 @@ function PaymentModal({ consultation, onPaid, onClose }) {
             <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
                 <div className="bg-gradient-to-r from-green-600 to-emerald-600 text-white px-6 py-4 flex items-center justify-between">
                     <h2 className="font-bold">{t('experts.pay.modalTitle')}</h2>
-                    <span className="text-[11px] font-bold tracking-wider bg-yellow-300 text-yellow-900 px-2 py-1 rounded">{t('experts.pay.demoBanner')}</span>
+                    <span className="text-[11px] font-bold tracking-wider bg-white/20 px-2 py-1 rounded">{t('experts.pay.securedBy', { defaultValue: 'Secured by Razorpay' })}</span>
                 </div>
 
                 <div className="p-6">
@@ -69,23 +107,14 @@ function PaymentModal({ consultation, onPaid, onClose }) {
                                 <p className="text-3xl font-bold text-green-600">{money(consultation.amount)}</p>
                             </div>
 
-                            <p className="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-2">{t('experts.pay.chooseMethod')}</p>
-                            <div className="space-y-2 mb-4">
-                                {METHODS.map((m) => (
-                                    <label key={m.id} className={`flex items-center gap-3 px-4 py-3 rounded-xl border cursor-pointer ${method === m.id ? 'border-green-600 bg-green-50 dark:bg-slate-700' : 'border-gray-200 dark:border-slate-600'}`}>
-                                        <input type="radio" name="pay-method" value={m.id} checked={method === m.id} onChange={() => setMethod(m.id)} />
-                                        <span className="text-xl">{m.icon}</span>
-                                        <span className="text-gray-800 dark:text-gray-100">{t(m.label)}</span>
-                                    </label>
-                                ))}
-                            </div>
-
-                            <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">{t('experts.pay.demoNote')}</p>
+                            <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
+                                {t('experts.pay.razorpayNote', { defaultValue: 'You will choose UPI, card or netbanking in Razorpay’s secure window. We never see or store your payment details.' })}
+                            </p>
                             {error && <p className="text-sm text-red-600 mb-3">{error}</p>}
 
                             <div className="flex justify-end gap-2">
                                 <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-gray-200">{t('experts.cancel')}</button>
-                                <button type="button" onClick={confirm} className="bg-green-600 text-white px-5 py-2 rounded-lg font-semibold hover:bg-green-700">
+                                <button type="button" onClick={pay} className="bg-green-600 text-white px-5 py-2 rounded-lg font-semibold hover:bg-green-700">
                                     {t('experts.pay.confirm')} · {money(consultation.amount)}
                                 </button>
                             </div>
