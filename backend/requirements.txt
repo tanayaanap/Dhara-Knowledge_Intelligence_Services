@@ -11,3 +11,4 @@ xgboost
 pytesseract
 Pillow
 PyMuPDF
+razorpay
