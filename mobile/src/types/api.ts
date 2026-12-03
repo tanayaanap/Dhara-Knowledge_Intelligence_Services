@@ -194,6 +194,28 @@ export type ConsultationPayment = {
   paid_at: string | null;
 };
 
+export type ConsultationPaymentOrder = {
+  key_id: string;
+  order_id: string;
+  amount: number;
+  currency: string;
+  name: string;
+  description: string;
+  prefill: { name: string };
+};
+
+export type RazorpayPaymentResponse = {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+};
+
+export type ConsultationPaymentResult = {
+  success: boolean;
+  payment: ConsultationPayment;
+  consultation: Consultation;
+};
+
 export type Consultation = {
   id: number;
   role: 'farmer' | 'expert';

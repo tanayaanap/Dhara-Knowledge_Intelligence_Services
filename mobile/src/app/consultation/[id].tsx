@@ -1,31 +1,34 @@
 import { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Link, Stack, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Body, Button, Card, Field, Screen, SectionLabel, Title, Badge } from '@/components/ui';
 import {
   consultationAction,
+  createConsultationPaymentOrder,
   getApiError,
   getConsultationPoll,
-  payConsultation,
   sendConsultationMessage,
+  verifyConsultationPayment,
 } from '@/services/api';
-import { ConsultationMessage } from '@/types/api';
+import { openRazorpayCheckout } from '@/services/razorpay';
+import { ConsultationMessage, ConsultationPayment } from '@/types/api';
 import { spacing } from '@/theme/spacing';
 import { typography } from '@/theme/typography';
 import { useAppTheme } from '@/theme/use-app-theme';
 
 const LIVE_STATES = ['requested', 'accepted', 'active'];
-const paymentMethods = [
-  ['upi', 'UPI'],
-  ['card', 'Card'],
-  ['netbanking', 'Net banking'],
-] as const;
-
 function formatClock(seconds: number) {
   const total = Math.max(0, Math.floor(seconds));
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
+function getPaymentError(error: unknown) {
+  if (error && typeof error === 'object' && 'description' in error && typeof error.description === 'string') {
+    return error.description;
+  }
+  return getApiError(error, 'Payment could not be completed. Please try again.');
 }
 
 export default function ConsultationRoomScreen() {
@@ -41,7 +44,7 @@ export default function ConsultationRoomScreen() {
   const [now, setNow] = useState(0);
   const [text, setText] = useState('');
   const [showPayment, setShowPayment] = useState(false);
-  const [method, setMethod] = useState<'upi' | 'card' | 'netbanking'>('upi');
+  const [payment, setPayment] = useState<ConsultationPayment | null>(null);
   const poll = useQuery({
     queryKey: ['consultation', id],
     queryFn: async () => {
@@ -72,9 +75,22 @@ export default function ConsultationRoomScreen() {
     },
   });
   const pay = useMutation({
-    mutationFn: () => payConsultation(id, method),
+    mutationFn: async () => {
+      const order = await createConsultationPaymentOrder(id);
+      const response = await openRazorpayCheckout({
+        key: order.key_id,
+        amount: order.amount,
+        currency: order.currency,
+        name: order.name,
+        description: order.description,
+        order_id: order.order_id,
+        prefill: order.prefill,
+        theme: { color: '#16a34a' },
+      });
+      return verifyConsultationPayment(id, response);
+    },
     onSuccess: async (result) => {
-      setShowPayment(false);
+      setPayment(result.payment);
       await queryClient.setQueryData(['consultation', id], (old: typeof poll.data) => old
         ? { ...old, consultation: result.consultation }
         : old);
@@ -176,7 +192,7 @@ export default function ConsultationRoomScreen() {
               ) : (
                 <Body muted>Waiting for the farmer to pay.</Body>
               )}
-              <Body muted>Demo payment only: this records a receipt and does not move money.</Body>
+              <Body muted>Pay securely with Razorpay. Your receipt is issued after payment verification.</Body>
             </Card>
           ) : null}
 
@@ -223,27 +239,42 @@ export default function ConsultationRoomScreen() {
       <Modal visible={showPayment} transparent animationType="slide" onRequestClose={() => setShowPayment(false)}>
         <View style={styles.overlay}>
           <View style={[styles.paymentModal, { backgroundColor: colors.background }]}>
-            <ScrollView contentContainerStyle={styles.paymentContent}>
-              <Title small>Consultation payment</Title>
-              <Body>{`${consultation.topic} · ${consultation.minutes_billed || 0} min`}</Body>
-              <Title>{`₹${Number(consultation.amount || 0).toFixed(2)}`}</Title>
-              <Body muted>Demo checkout only. No payment details are collected and no money is transferred.</Body>
-              {paymentMethods.map(([value, label]) => (
-                <Pressable
-                  key={value}
-                  onPress={() => setMethod(value)}
-                  style={[
-                    styles.method,
-                    { borderColor: method === value ? colors.primary : colors.line, backgroundColor: colors.surface },
-                  ]}
-                >
-                  <Text style={{ color: colors.text, fontFamily: typography.bodyFamily }}>{`${method === value ? '●' : '○'}  ${label}`}</Text>
-                </Pressable>
-              ))}
-              {pay.isError ? <Body>{getApiError(pay.error, 'Payment could not be recorded.')}</Body> : null}
-              <Button label="Confirm demo payment" loading={pay.isPending} onPress={() => pay.mutate()} />
-              <Button label="Cancel" tone="outline" onPress={() => setShowPayment(false)} />
-            </ScrollView>
+            <View style={styles.paymentHeader}>
+              <Text style={styles.paymentTitle}>Consultation payment</Text>
+              <Text style={styles.secureLabel}>SECURED BY RAZORPAY</Text>
+            </View>
+            {pay.isPending ? (
+              <View style={styles.paymentState}>
+                <ActivityIndicator size="large" color="#16a34a" />
+                <Body>Connecting to Razorpay and verifying your payment...</Body>
+              </View>
+            ) : payment ? (
+              <View style={styles.paymentContent}>
+                <Text style={styles.successIcon}>✓</Text>
+                <Title small>Payment successful</Title>
+                <Title>{`₹${Number(payment.amount).toFixed(2)}`}</Title>
+                <Body muted>{`Receipt number: ${payment.receipt_no || ''}`}</Body>
+                <Link href={{ pathname: '/receipt/[id]', params: { id } }} asChild>
+                  <Button label="View fee receipt" icon="receipt-outline" />
+                </Link>
+                <Button label="Close" tone="outline" onPress={() => setShowPayment(false)} />
+              </View>
+            ) : (
+              <ScrollView contentContainerStyle={styles.paymentContent}>
+                <View style={styles.amountBox}>
+                  <Body muted>{`${consultation.expert_name} · ${consultation.topic}`}</Body>
+                  <Body muted>{`${consultation.minutes_billed || 0} min × ₹${consultation.rate_per_minute}/min`}</Body>
+                  <Title>{`₹${Number(consultation.amount || 0).toFixed(2)}`}</Title>
+                </View>
+                <Body muted>You’ll choose UPI, card or netbanking in Razorpay’s secure checkout. Dhara never sees or stores your payment details.</Body>
+                {pay.isError ? <Body>{getPaymentError(pay.error)}</Body> : null}
+                <Button
+                  label={`Pay ₹${Number(consultation.amount || 0).toFixed(2)} securely`}
+                  onPress={() => pay.mutate()}
+                />
+                <Button label="Cancel" tone="outline" onPress={() => setShowPayment(false)} />
+              </ScrollView>
+            )}
           </View>
         </View>
       </Modal>
@@ -259,7 +290,12 @@ const styles = StyleSheet.create({
   message: { maxWidth: '90%', alignSelf: 'flex-start', padding: spacing.md, borderRadius: 16 },
   sender: { fontFamily: typography.bodyBold, fontSize: 11, marginBottom: 4 },
   overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#00000066' },
-  paymentModal: { maxHeight: '85%', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: spacing.lg },
-  paymentContent: { gap: spacing.md, paddingBottom: spacing.xl },
-  method: { padding: spacing.md, borderRadius: 12, borderWidth: 1 },
+  paymentModal: { maxHeight: '85%', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
+  paymentHeader: { backgroundColor: '#16a34a', padding: spacing.lg, gap: spacing.xs },
+  paymentTitle: { color: '#FFFFFF', fontFamily: typography.bodyBold, fontSize: 18 },
+  secureLabel: { alignSelf: 'flex-start', color: '#FFFFFF', fontFamily: typography.bodyBold, fontSize: 10, letterSpacing: 0.8, backgroundColor: '#FFFFFF33', paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: 5 },
+  paymentContent: { gap: spacing.md, padding: spacing.lg, paddingBottom: spacing.xl },
+  paymentState: { alignItems: 'center', gap: spacing.md, padding: spacing.xl },
+  amountBox: { backgroundColor: '#16a34a12', borderRadius: 14, padding: spacing.md, gap: spacing.xs },
+  successIcon: { alignSelf: 'center', color: '#16a34a', fontSize: 48, fontWeight: '700' },
 });

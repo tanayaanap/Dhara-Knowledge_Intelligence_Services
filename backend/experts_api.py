@@ -5,14 +5,15 @@ Farmers browse APPROVED experts and request a paid-by-the-minute consultation.
 Experts have their own login and a dashboard. An admin (X-Admin-Key header)
 approves experts before they become visible.
 
-Payment is a DEMO: the farmer picks a method on a pretend payment window and a receipt is
-created. No real money moves and no card or UPI details are collected.
+Payment uses Razorpay Checkout (test or live keys from env). The server creates an order, the
+farmer pays in Razorpay's window, the server verifies the signature and only then creates the
+Payment row + receipt. Card/UPI details never touch our server.
 
 Billing: minutes = elapsed time rounded UP (minimum 1) x the rate that applied when
 the farmer made the request. The clock starts only when the FARMER presses Start
 (consent to billing) and stops when either side ends the session, after 20 idle
 minutes, or at the 120-minute cap. The amount is recorded
-on the consultation; the demo payment step then marks it paid.
+on the consultation; a verified Razorpay payment then creates the receipt.
 """
 
 import datetime
@@ -20,12 +21,12 @@ import hmac
 import math
 import os
 import re
-import secrets
 
 from flask import Blueprint, jsonify, request, session
+import razorpay
 from sqlalchemy.exc import IntegrityError
 
-from models import db, User, Expert, Consultation, ChatMessage, Payment
+from models import db, User, Expert, Consultation, ChatMessage, Payment, PaymentOrder
 
 bp = Blueprint("experts", __name__)
 
@@ -39,7 +40,6 @@ MIN_RATE, MAX_RATE = 1, 500          # INR per minute
 IDLE_LIMIT_MIN = 20                  # auto-end an active session after this much silence
 MAX_SESSION_MIN = 120
 MAX_OPEN_PER_FARMER = 5
-PAY_METHODS = ("upi", "card", "netbanking")
 OPEN_STATES = ("requested", "accepted", "active")
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -415,9 +415,18 @@ def consultation_action(cid):
     return jsonify({"success": True, "consultation": _consultation_dict(c, role)})
 
 
-# ── demo payment + receipt ───────────────────────────────────────────────────
-@bp.route("/api/consultations/<int:cid>/pay", methods=["POST"])
-def pay_consultation(cid):
+# ── Razorpay payment + receipt ───────────────────────────────────────────────
+def _rzp_client():
+    key_id = os.getenv("RAZORPAY_KEY_ID")
+    key_secret = os.getenv("RAZORPAY_KEY_SECRET")
+    if not key_id or not key_secret:
+        return None
+    return razorpay.Client(auth=(key_id, key_secret))
+
+
+@bp.route("/api/consultations/<int:cid>/pay/order", methods=["POST"])
+def create_payment_order(cid):
+    """Step 1: create a Razorpay order for the amount already computed by the server."""
     c, role, err = _load(cid)
     if err:
         return err
@@ -427,23 +436,105 @@ def pay_consultation(cid):
         return _err("You can pay after the consultation has ended.", 409)
     if Payment.query.filter_by(consultation_id=c.id).first():
         return _err("This consultation is already paid.", 409)
-    method = str((request.get_json(silent=True) or {}).get("method", ""))
-    if method not in PAY_METHODS:
-        return _err("Please choose a payment method.")
     if not c.amount or c.amount <= 0:
         return _err("Nothing to pay for this consultation.", 409)
+
+    client = _rzp_client()
+    if not client:
+        return _err("Payments are not configured on the server (missing Razorpay keys).", 503)
+
+    amount_paise = int(round(c.amount * 100))          # Razorpay works in paise
+    po = PaymentOrder.query.filter_by(consultation_id=c.id).first()
+    if not po or po.amount_paise != amount_paise:
+        try:
+            order = client.order.create({
+                "amount": amount_paise,
+                "currency": "INR",
+                "receipt": f"consult-{c.id}"[:40],
+                "payment_capture": 1,
+                "notes": {"consultation_id": str(c.id), "farmer_id": str(c.farmer_id)},
+            })
+        except Exception:
+            return _err("Could not start the payment. Please try again.", 502)
+        if po:
+            po.order_id = order["id"]
+            po.amount_paise = amount_paise
+        else:
+            po = PaymentOrder(consultation_id=c.id, order_id=order["id"], amount_paise=amount_paise)
+            db.session.add(po)
+        db.session.commit()
+
+    expert = Expert.query.get(c.expert_id)
+    farmer = User.query.get(c.farmer_id)
+    return jsonify({
+        "success": True,
+        "key_id": os.getenv("RAZORPAY_KEY_ID"),
+        "order_id": po.order_id,
+        "amount": po.amount_paise,
+        "currency": "INR",
+        "name": "Dhara Consultations",
+        "description": f"{c.minutes_billed} min with {expert.name if expert else 'expert'}",
+        "prefill": {"name": (farmer.name or "") if farmer else ""},
+    })
+
+
+@bp.route("/api/consultations/<int:cid>/pay/verify", methods=["POST"])
+def verify_payment(cid):
+    """Step 2: verify Razorpay's signature on the server, then create the Payment + receipt."""
+    c, role, err = _load(cid)
+    if err:
+        return err
+    if role != "farmer":
+        return _err("Only the farmer can pay for a consultation.", 403)
+    if c.status != "completed":
+        return _err("You can pay after the consultation has ended.", 409)
+
+    existing = Payment.query.filter_by(consultation_id=c.id).first()
+    if existing:                                        # verify called twice: stay idempotent
+        return jsonify({"success": True, "payment": _payment_dict(existing),
+                        "consultation": _consultation_dict(c, role)})
+
+    d = request.get_json(silent=True) or {}
+    order_id = str(d.get("razorpay_order_id", ""))
+    payment_id = str(d.get("razorpay_payment_id", ""))
+    signature = str(d.get("razorpay_signature", ""))
+
+    po = PaymentOrder.query.filter_by(consultation_id=c.id).first()
+    if not po or po.order_id != order_id:
+        return _err("Order does not match this consultation.", 400)
+
+    client = _rzp_client()
+    if not client:
+        return _err("Payments are not configured on the server.", 503)
+
+    try:
+        client.utility.verify_payment_signature({
+            "razorpay_order_id": order_id,
+            "razorpay_payment_id": payment_id,
+            "razorpay_signature": signature,
+        })
+    except razorpay.errors.SignatureVerificationError:
+        return _err("Payment verification failed. If money was deducted, contact support with your payment ID.", 400)
+
+    method = "razorpay"
+    try:                                                # cross-check with Razorpay itself
+        rp = client.payment.fetch(payment_id)
+        if rp.get("order_id") != order_id or rp.get("status") not in ("captured", "authorized"):
+            return _err("Payment is not completed.", 400)
+        method = str(rp.get("method") or "razorpay")
+    except Exception:
+        pass                                            # signature already proved authenticity
 
     now = _now()
     p = Payment(consultation_id=c.id, farmer_id=c.farmer_id, expert_id=c.expert_id,
                 amount=c.amount, method=method, status="paid", paid_at=now,
-                receipt_no=f"DHR-{now:%Y%m%d}-{c.id:05d}",
-                reference="DEMO" + secrets.token_hex(5).upper())
+                receipt_no=f"DHR-{now:%Y%m%d}-{c.id:05d}", reference=payment_id)
     db.session.add(p)
     try:
         db.session.commit()
-    except IntegrityError:          # two clicks at once: the unique constraint stops the second
+    except IntegrityError:                              # two verify calls at once
         db.session.rollback()
-        return _err("This consultation is already paid.", 409)
+        p = Payment.query.filter_by(consultation_id=c.id).first()
     return jsonify({"success": True, "payment": _payment_dict(p),
                     "consultation": _consultation_dict(c, role)})
 
