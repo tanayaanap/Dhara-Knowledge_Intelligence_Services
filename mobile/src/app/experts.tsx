@@ -1,16 +1,18 @@
 import { useState } from 'react';
-import { Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Link, router, Stack } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Body, Button, Card, Field, Screen, SectionLabel, Title, Badge } from '@/components/ui';
 import { getApiError, getExperts, requestConsultation } from '@/services/api';
 import { useAuth } from '@/context/auth-context';
 import { Expert } from '@/types/api';
 import { spacing } from '@/theme/spacing';
+import { typography } from '@/theme/typography';
 import { useAppTheme } from '@/theme/use-app-theme';
 
-export default function ExpertsScreen() {
+export default function ExpertsScreen({ showHeader = true }: { showHeader?: boolean }) {
   const { colors } = useAppTheme();
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -36,19 +38,31 @@ export default function ExpertsScreen() {
 
   return (
     <Screen>
-      <Stack.Screen options={{ headerShown: true, title: 'Agricultural experts' }} />
+      {showHeader ? <Stack.Screen options={{ headerShown: true, title: 'Agricultural experts' }} /> : null}
       <SafeAreaView style={styles.safe}>
         <ScrollView contentContainerStyle={styles.list}>
+          <View style={[styles.hero, { backgroundColor: colors.ink }]}>
+            <View style={[styles.heroOrb, { backgroundColor: colors.leaf }]} />
+            <View style={styles.heroEyebrow}>
+              <View style={[styles.heroIcon, { backgroundColor: colors.sun }]}>
+                <Ionicons name="leaf" size={18} color={colors.ink} />
+              </View>
+              <Text style={[styles.heroKicker, { color: colors.sunSoft }]}>FARMER SUPPORT</Text>
+            </View>
+            <Text style={styles.heroTitle}>Guidance from agricultural experts</Text>
+            <Text style={styles.heroBody}>Find trusted advice for your farm, and request a private consultation when an expert is available.</Text>
+            <Link href="/expert" asChild>
+              <Button label="Expert portal sign in" icon="person-circle-outline" tone="neutral" />
+            </Link>
+          </View>
+
           <SectionLabel>Consultation</SectionLabel>
-          <Title>Talk to an expert</Title>
+          <Title>Meet the experts</Title>
           <Body muted>Request a private chat. The timer and fee start only when you start an accepted consultation.</Body>
 
           <View style={styles.links}>
             <Link href="/my-consultations" asChild>
               <Button label="My consultations" icon="chatbubbles-outline" tone="outline" />
-            </Link>
-            <Link href="/expert" asChild>
-              <Button label="Expert sign in" icon="person-outline" tone="outline" />
             </Link>
           </View>
 
@@ -127,6 +141,13 @@ export default function ExpertsScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   list: { padding: spacing.lg, gap: spacing.md },
+  hero: { minHeight: 270, overflow: 'hidden', borderRadius: 32, padding: spacing.xl, justifyContent: 'flex-end', gap: spacing.md },
+  heroOrb: { position: 'absolute', width: 220, height: 220, borderRadius: 110, top: -118, right: -44, opacity: 0.26 },
+  heroEyebrow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  heroIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  heroKicker: { fontFamily: typography.bodyBold, fontSize: 10, letterSpacing: 1.2 },
+  heroTitle: { color: '#FBF5E9', fontFamily: typography.display, fontSize: 30, lineHeight: 36 },
+  heroBody: { color: 'rgba(251,245,233,0.78)', fontFamily: typography.bodyFamily, fontSize: 14, lineHeight: 21 },
   links: { gap: spacing.sm },
   expertHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
   overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#00000066' },

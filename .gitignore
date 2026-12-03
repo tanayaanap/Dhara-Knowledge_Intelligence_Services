@@ -10,3 +10,5 @@ frontend/.env
 
 mobile/node_modules/
 leaf-dis2.webp
+
+node_modules/
